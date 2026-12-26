@@ -294,6 +294,16 @@ export const BrolayProvider = ({ db, authenticated, oddsApiKey, children }) => {
           }
         });
 
+        // Delete picks that were removed in the edit modal
+        Object.keys(editingParlay?.picks || {}).forEach((id) => {
+          if (!(id in picksObj)) {
+            updateObject[`picks.${id}`] = deleteField();
+          }
+        });
+
+        // Keep the stored count in sync with the actual picks
+        updateObject.totalPicks = Object.keys(picksObj).length;
+
         // Add top-level parlay fields to the update
         updateObject.date = editedParlay.date;
         updateObject.betAmount = editedParlay.betAmount;
