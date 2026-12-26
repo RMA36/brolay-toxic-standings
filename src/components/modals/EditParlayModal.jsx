@@ -91,7 +91,8 @@ const EditParlayModal = ({
   };
 
   const handleAddParticipant = () => {
-    const pickId = Object.keys(picksObj).length;
+    // Unique ID (same format as new brolays) so an added pick can never overwrite an existing one
+    const pickId = `pick_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const updated = { ...editedParlay };
     if (!updated[picksFieldName]) updated[picksFieldName] = {};
     updated[picksFieldName][pickId] = createDefaultParticipant();
