@@ -1047,19 +1047,19 @@ export const useESPN = () => {
 
       if (matches.length === 0) return pending;
 
-      // Postponed or cancelled: push, same as other bet types
-      const played = matches.filter(g => !['STATUS_POSTPONED', 'STATUS_CANCELED'].includes(g.status.name));
-      if (played.length === 0) {
-        return { result: 'push', stats: `Game ${matches[0].status.name.replace('STATUS_', '').toLowerCase()}` };
-      }
-
-      // Doubleheader: we can't tell which game was picked, so leave it for a manual result
-      if (played.length > 1) {
-        console.warn(`⚠️ ${played.length} matching games on ${gameDate} - set this ${betType} result manually`);
+      // Doubleheader: we can't tell which game was picked, so leave it for a manual result.
+      // This includes doubleheaders where one game was rained out.
+      if (matches.length > 1) {
+        console.warn(`⚠️ ${matches.length} matching games on ${gameDate} - set this ${betType} result manually`);
         return pending;
       }
 
-      const { status, home, away } = played[0];
+      const { status, home, away } = matches[0];
+
+      // Postponed or cancelled: push, same as other bet types
+      if (['STATUS_POSTPONED', 'STATUS_CANCELED'].includes(status.name)) {
+        return { result: 'push', stats: `Game ${status.name.replace('STATUS_', '').toLowerCase()}` };
+      }
       if (status.completed !== true) return pending;
 
       // Add up the periods. Missing scores return null so they are never treated as 0.
