@@ -471,7 +471,7 @@ export function transformPickToNewSchema(flatPick, pickIndex) {
   if (['Total', 'First Half Total', 'Quarter Total'].includes(flatPick.betType)) lineType = 'total';
   else if (['Moneyline', 'First Half Moneyline', 'Quarter Moneyline', '3-Way Moneyline'].includes(flatPick.betType)) lineType = 'moneyline';
   else if (['Team Total', 'First Half Team Total', 'Quarter Team Total'].includes(flatPick.betType)) lineType = 'teamTotal';
-  else if (isPropType) lineType = 'prop';
+  else if (isPropType || ['Game Prop', 'Team Prop'].includes(flatPick.betType)) lineType = 'prop';
   else if (flatPick.betType === 'First Inning Runs') lineType = 'firstInningRuns';
 
   // Get line value
