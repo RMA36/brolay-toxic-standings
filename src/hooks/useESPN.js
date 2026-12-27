@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { deleteField } from 'firebase/firestore';
+import { getFirstInningPick } from '../utils/formatters';
 
 /**
  * Custom hook for ESPN API integration and auto-updating picks
@@ -996,145 +997,139 @@ export const useESPN = () => {
     }
   };
   
-  // Check first half/quarter results
+  // Check first half and first inning (YRFI/NRFI) results
   const checkFirstHalfResult = async (participant, gameDate) => {
-    const { sport, betType, team, awayTeam, homeTeam, overUnder, total, favorite, spread } = participant;
+    const { sport, betType, team, awayTeam, homeTeam, overUnder, total, favorite, spread, yesNoRuns } = participant;
+    const pending = { result: 'pending', stats: null };
 
     const espnSport = getESPNSport(sport);
-    if (!espnSport) {
-      return { result: 'pending', stats: null };
-    }
+    if (!espnSport) return pending;
+
+    // How many ESPN scoring periods make up the bet.
+    // Sports not listed here (e.g. NHL) have no first half, so they stay pending.
+    const isFirstInning = betType === 'First Inning Runs';
+    const firstHalfPeriods = {
+      'NFL': 2, 'College Football': 2,
+      'NBA': 2, 'WNBA': 2, 'College Basketball (W)': 2,
+      'College Basketball': 1,
+      'MLB': 5, 'College Baseball': 5,
+    };
+    const periodCount = isFirstInning ? 1 : firstHalfPeriods[sport];
+    if (!periodCount) return pending;
 
     try {
       const formattedDate = gameDate.replace(/-/g, '');
-      const url = `https://site.api.espn.com/apis/site/v2/sports/${espnSport}/scoreboard?dates=${formattedDate}`;
+      const isCollegeSport = ['College Basketball', 'College Football', 'College Basketball (W)'].includes(sport);
+      const groupsParam = isCollegeSport ? '&groups=50' : '';
+      const url = `https://site.api.espn.com/apis/site/v2/sports/${espnSport}/scoreboard?dates=${formattedDate}${groupsParam}`;
 
       const response = await fetch(url);
       const data = await response.json();
 
-      if (!data.events || data.events.length === 0) {
-        return { result: 'pending', stats: null };
-      }
-
-      let relevantGame = null;
-
-      // IMPROVED: More strict game matching to avoid wrong games
-      for (const event of data.events) {
-        const competition = event.competitions[0];
-        const competitors = competition.competitors;
-
-        if (competition.status.type.completed !== true) {
-          continue;
-        }
-
-        const homeTeamName = competitors.find(c => c.homeAway === 'home')?.team.displayName || '';
-        const awayTeamName = competitors.find(c => c.homeAway === 'away')?.team.displayName || '';
-
-        // For first half bets, match BOTH teams to ensure correct game
-        if (betType === 'First Half Total' || betType === 'First Inning Runs') {
-          if (matchTeamName(awayTeam, awayTeamName) && matchTeamName(homeTeam, homeTeamName)) {
-            relevantGame = { competition, event };
-            break;
+      // Find every game that day matching the pick. Totals and YRFI/NRFI need both teams.
+      const needsBothTeams = isFirstInning || betType === 'First Half Total';
+      const matches = (data.events || [])
+        .map(event => {
+          const competition = event.competitions[0];
+          const home = competition.competitors.find(c => c.homeAway === 'home');
+          const away = competition.competitors.find(c => c.homeAway === 'away');
+          return { status: competition.status.type, home, away };
+        })
+        .filter(({ home, away }) => {
+          const homeName = home?.team.displayName || '';
+          const awayName = away?.team.displayName || '';
+          if (needsBothTeams) {
+            return (matchTeamName(awayTeam, awayName) && matchTeamName(homeTeam, homeName)) ||
+                   (matchTeamName(awayTeam, homeName) && matchTeamName(homeTeam, awayName));
           }
-        } else if (betType === 'First Half Team Total') {
-          if (matchTeamName(team, homeTeamName) || matchTeamName(team, awayTeamName)) {
-            relevantGame = { competition, event };
-            break;
-          }
-        } else if (betType === 'First Half Spread' || betType === 'First Half Moneyline') {
-          if (matchTeamName(team, homeTeamName) || matchTeamName(team, awayTeamName)) {
-            relevantGame = { competition, event };
-            break;
-          }
+          return matchTeamName(team, homeName) || matchTeamName(team, awayName);
+        });
+
+      if (matches.length === 0) return pending;
+
+      // Postponed or cancelled: push, same as other bet types
+      const played = matches.filter(g => !['STATUS_POSTPONED', 'STATUS_CANCELED'].includes(g.status.name));
+      if (played.length === 0) {
+        return { result: 'push', stats: `Game ${matches[0].status.name.replace('STATUS_', '').toLowerCase()}` };
+      }
+
+      // Doubleheader: we can't tell which game was picked, so leave it for a manual result
+      if (played.length > 1) {
+        console.warn(`⚠️ ${played.length} matching games on ${gameDate} - set this ${betType} result manually`);
+        return pending;
+      }
+
+      const { status, home, away } = played[0];
+      if (status.completed !== true) return pending;
+
+      // Add up the periods. Missing scores return null so they are never treated as 0.
+      const sumPeriods = (competitor) => {
+        let sum = 0;
+        for (let period = 1; period <= periodCount; period++) {
+          const value = Number(competitor.linescores?.[period - 1]?.value ?? NaN);
+          if (Number.isNaN(value)) return null;
+          sum += value;
         }
+        return sum;
+      };
+
+      const homeScore = sumPeriods(home);
+      const awayScore = sumPeriods(away);
+      if (homeScore === null || awayScore === null) {
+        console.warn(`⚠️ ESPN has no period scores for this ${betType} pick - leaving it pending`);
+        return pending;
       }
-      
-      if (!relevantGame) {
-        return { result: 'pending', stats: null };
-      }
-      
-      // Get detailed game data for period scores
-      const gameId = relevantGame.event.id;
-      const detailUrl = `https://site.api.espn.com/apis/site/v2/sports/${espnSport}/summary?event=${gameId}`;
-      
-      const detailResponse = await fetch(detailUrl);
-      const detailData = await detailResponse.json();
-      
-      const linescores = detailData.boxscore?.teams;
-      if (!linescores || linescores.length < 2) {
-        return { result: 'pending', stats: null };
-      }
-      
-      // Calculate first half score
-      const homeLineScore = linescores.find(t => t.homeAway === 'home');
-      const awayLineScore = linescores.find(t => t.homeAway === 'away');
-      
-      if (!homeLineScore || !awayLineScore) {
-        return { result: 'pending', stats: null };
-      }
-      
-      // Get first half periods (quarters 1-2 for football/basketball, innings 1-5 for baseball)
-      const periods = homeLineScore.statistics?.find(s => s.name === 'linescores')?.displayValue?.split(',') || [];
-      const awayPeriods = awayLineScore.statistics?.find(s => s.name === 'linescores')?.displayValue?.split(',') || [];
-      
-      let firstHalfHomeScore = 0;
-      let firstHalfAwayScore = 0;
-      
-      if (betType === 'First Inning Runs') {
-        // First inning only
-        firstHalfHomeScore = parseInt(periods[0]) || 0;
-        firstHalfAwayScore = parseInt(awayPeriods[0]) || 0;
-      } else {
-        // First half (quarters 1-2 or periods 1-N)
-        const halfPoint = Math.floor(periods.length / 2);
-        for (let i = 0; i < halfPoint; i++) {
-          firstHalfHomeScore += parseInt(periods[i]) || 0;
-          firstHalfAwayScore += parseInt(awayPeriods[i]) || 0;
-        }
-      }
-      
-      if (betType === 'First Half Total' || betType === 'First Inning Runs') {
-        const totalScore = firstHalfHomeScore + firstHalfAwayScore;
-        const result = determineTotalResult(overUnder, total, totalScore);
+
+      const homeName = home.team.displayName;
+      const awayName = away.team.displayName;
+      const scoreText = `${awayName} ${awayScore} @ ${homeName} ${homeScore}`;
+
+      if (isFirstInning) {
+        if (!yesNoRuns) return pending;
+        const runScored = homeScore + awayScore > 0;
         return {
-          result,
-          stats: `1H Total: ${totalScore}`
+          result: (yesNoRuns === 'Yes') === runScored ? 'win' : 'loss',
+          stats: `1st Inning: ${scoreText}`
         };
-      } else if (betType === 'First Half Team Total') {
-        const teamIsHome = matchTeamName(team, homeLineScore.team.displayName);
-        const teamTotal = teamIsHome ? firstHalfHomeScore : firstHalfAwayScore;
-        const result = determineTotalResult(overUnder, total, teamTotal);
+      }
+
+      if (betType === 'First Half Total') {
         return {
-          result,
+          result: determineTotalResult(overUnder, total, homeScore + awayScore),
+          stats: `1H Total: ${homeScore + awayScore}`
+        };
+      }
+
+      if (betType === 'First Half Team Total') {
+        const teamTotal = matchTeamName(team, homeName) ? homeScore : awayScore;
+        return {
+          result: determineTotalResult(overUnder, total, teamTotal),
           stats: `1H Team Total: ${teamTotal}`
         };
-      } else if (betType === 'First Half Spread') {
-        const homeDisplay = homeLineScore.team.displayName;
-        const awayDisplay = awayLineScore.team.displayName;
-        const result = determineSpreadResult(team, favorite, spread,
-          { team: { displayName: homeDisplay } }, { team: { displayName: awayDisplay } },
-          firstHalfHomeScore, firstHalfAwayScore);
+      }
+
+      const homeComp = { team: { displayName: homeName }, score: homeScore };
+      const awayComp = { team: { displayName: awayName }, score: awayScore };
+
+      if (betType === 'First Half Spread') {
         return {
-          result,
-          stats: `1H: ${awayDisplay} ${firstHalfAwayScore} @ ${homeDisplay} ${firstHalfHomeScore}`
-        };
-      } else if (betType === 'First Half Moneyline') {
-        const homeDisplay = homeLineScore.team.displayName;
-        const awayDisplay = awayLineScore.team.displayName;
-        const result = determineMoneylineResult(team,
-          { team: { displayName: homeDisplay }, score: firstHalfHomeScore },
-          { team: { displayName: awayDisplay }, score: firstHalfAwayScore });
-        return {
-          result,
-          stats: `1H: ${awayDisplay} ${firstHalfAwayScore} @ ${homeDisplay} ${firstHalfHomeScore}`
+          result: determineSpreadResult(team, favorite, spread, homeComp, awayComp, homeScore, awayScore),
+          stats: `1H: ${scoreText}`
         };
       }
 
-      return { result: 'pending', stats: null };
-      
+      if (betType === 'First Half Moneyline') {
+        return {
+          // A first half can end tied, which is a push
+          result: homeScore === awayScore ? 'push' : determineMoneylineResult(team, homeComp, awayComp),
+          stats: `1H: ${scoreText}`
+        };
+      }
+
+      return pending;
     } catch (error) {
       console.error('Error checking first half result:', error);
-      return { result: 'pending', stats: null };
+      return pending;
     }
   };
 
@@ -1480,6 +1475,11 @@ export const useESPN = () => {
         participant.awayTeam = pick.game.awayTeam;
         participant.homeTeam = pick.game.homeTeam;
       }
+    }
+
+    // YRFI/NRFI side (read here because the line object is flattened below)
+    if (pick.betType === 'First Inning Runs') {
+      participant.yesNoRuns = getFirstInningPick(pick);
     }
 
     // Line info
