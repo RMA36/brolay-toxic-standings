@@ -127,6 +127,18 @@ export const extractPickInfo = (pick) => {
 };
 
 /**
+ * Get the YRFI/NRFI side ('Yes', 'No' or '') from a First Inning Runs pick.
+ * Reads line.direction first, then the separate yesNoRuns field some 2026 picks used.
+ */
+export const getFirstInningPick = (pick) => {
+  if (pick.betType !== 'First Inning Runs') return '';
+  const dir = (pick.line?.direction || '').toLowerCase();
+  if (dir === 'yes') return 'Yes';
+  if (dir === 'no') return 'No';
+  return pick.yesNoRuns || '';
+};
+
+/**
  * Format bet description for display (supports both old and new schema)
  */
 export const formatBetDescription = (participant) => {
@@ -166,8 +178,10 @@ export const formatBetDescription = (participant) => {
     const numSpread = parseFloat(spreadValue);
     const isFavorite = favorite === 'Favorite';
     const displaySpread = isFavorite ? -Math.abs(numSpread) : Math.abs(numSpread);
-    return `Q ${displaySpread > 0 ? '+' : ''}${displaySpread}`;
-  } else if (betType === 'Total' || betType === 'First Half Total' || betType === 'First Inning Runs' || betType === 'Quarter Total' || betType === 'Team Total' || betType === 'First Half Team Total' || betType === 'Quarter Team Total') {
+    return `Q ${displaySpread > 0 ? '+' : ''}${displaySpread}`;  } else if (betType === 'First Inning Runs') {
+    const side = getFirstInningPick(participant);
+    return side === 'Yes' ? 'YRFI' : side === 'No' ? 'NRFI' : 'YRFI/NRFI (not recorded)';
+  } else if (betType === 'Total' || betType === 'First Half Total' || betType === 'Quarter Total' || betType === 'Team Total' || betType === 'First Half Team Total' || betType === 'Quarter Team Total') {
     // Don't duplicate team names - they're displayed separately
     // Use total field for totals, line field for other bet types
     const totalValue = total !== undefined && total !== '' ? total : line;
@@ -458,7 +472,7 @@ export function transformPickToNewSchema(flatPick, pickIndex) {
   else if (['Moneyline', 'First Half Moneyline', 'Quarter Moneyline', '3-Way Moneyline'].includes(flatPick.betType)) lineType = 'moneyline';
   else if (['Team Total', 'First Half Team Total', 'Quarter Team Total'].includes(flatPick.betType)) lineType = 'teamTotal';
   else if (isPropType) lineType = 'prop';
-  else if (flatPick.betType === 'First Inning Runs') lineType = 'total';
+  else if (flatPick.betType === 'First Inning Runs') lineType = 'firstInningRuns';
 
   // Get line value
   const rawLine = parseFloat(flatPick.spread || flatPick.total || flatPick.line || flatPick.h2hLine || '0');
@@ -473,10 +487,17 @@ export function transformPickToNewSchema(flatPick, pickIndex) {
     direction = flatPick.overUnder.toLowerCase();
   }
 
+  // YRFI/NRFI is a yes/no pick, stored as direction 'yes' or 'no' with a 0.5 line.
+  // Blank means the dropdown was left on its default, which displays YRFI (Yes).
+  const isFirstInning = flatPick.betType === 'First Inning Runs';
+  if (isFirstInning) {
+    direction = (flatPick.yesNoRuns || 'Yes').toLowerCase();
+  }
+
   // Build line object
   const line = {
     type: lineType,
-    value: Math.abs(rawLine) || 0,
+    value: isFirstInning ? 0.5 : (Math.abs(rawLine) || 0),
     direction: direction,
     odds: flatPick.odds || '',
     source: flatPick.oddsSource || '',
@@ -523,11 +544,6 @@ export function transformPickToNewSchema(flatPick, pickIndex) {
   }
   if (flatPick.h2hLineType) {
     result.h2hLineType = flatPick.h2hLineType;
-  }
-
-  // Preserve YRFI/NRFI selection
-  if (flatPick.yesNoRuns) {
-    result.yesNoRuns = flatPick.yesNoRuns;
   }
 
   // Preserve quarter/period selection
@@ -592,7 +608,7 @@ export const flattenPickForForm = (pick) => {
     h2hLine: h2hLine,
     h2hLineType: pick.h2hLineType || '',
     // YRFI/NRFI
-    yesNoRuns: pick.yesNoRuns || '',
+    yesNoRuns: getFirstInningPick(pick),
     // Quarter/Period
     quarter: pick.quarter || '',
     // Outcome fields flattened for PickEntry compatibility
