@@ -246,6 +246,41 @@ export const getPicksArray = (parlay) => {
  */
 export const getSubmittedBy = (parlay) => parlay.submittedBy || '';
 
+// Bet types where the pick is on the game itself, so both teams count
+const MATCHUP_BET_TYPES = ['Total', 'First Half Total', 'Quarter Total', 'First Inning Runs', 'Game Prop'];
+
+/**
+ * Get every team/player a pick is on.
+ * Names come from entities[]. The game's teams are only added for matchup bets
+ * (totals, YRFI/NRFI, game props) or when the pick has no entity name at all.
+ * @param {Object} pick - Pick object
+ * @returns {string[]} Unique names, primary pick first
+ */
+export const getPickNames = (pick) => {
+  if (!pick) return [];
+  const names = (Array.isArray(pick.entities) ? pick.entities : [])
+    .map(e => e?.name)
+    .filter(Boolean);
+  if (names.length === 0 || MATCHUP_BET_TYPES.includes(pick.betType)) {
+    names.push(pick.game?.awayTeam, pick.game?.homeTeam);
+  }
+  return [...new Set(names.filter(Boolean))];
+};
+
+/**
+ * Check if a pick matches typed text by team, player, opponent, or the player's team.
+ * @param {Object} pick - Pick object
+ * @param {string} searchText - Text to look for (case-insensitive)
+ * @returns {boolean} True if any name contains the text
+ */
+export const pickMatchesName = (pick, searchText) => {
+  const text = (searchText || '').toLowerCase().trim();
+  if (!text) return true;
+  const playerTeams = (Array.isArray(pick?.entities) ? pick.entities : []).map(e => e?.team);
+  return [...getPickNames(pick), pick?.game?.awayTeam, pick?.game?.homeTeam, ...playerTeams]
+    .some(name => name && name.toLowerCase().includes(text));
+};
+
 /**
  * Normalize player name for consistent matching
  */
