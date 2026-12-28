@@ -1,4 +1,5 @@
 // searchUtils.js - Advanced search utilities with fuzzy matching
+import { getPickNames } from './utils/formatters';
 
 /**
  * Team aliases and nicknames mapping
@@ -290,17 +291,7 @@ export function calculateRelevanceScore(pick, searchContext) {
   
   // Team match
   if (searchContext.matchedTeam) {
-    const pickTeam = pick.team || '';
-    const pickOpp = pick.opponent || '';
-    const pickAwayTeam = pick.awayTeam || '';
-    const pickHomeTeam = pick.homeTeam || '';
-    const pickFavorite = pick.favorite || '';
-    
-    if (pickTeam.includes(searchContext.matchedTeam) || 
-        pickOpp.includes(searchContext.matchedTeam) ||
-        pickAwayTeam.includes(searchContext.matchedTeam) ||
-        pickHomeTeam.includes(searchContext.matchedTeam) ||
-        pickFavorite.includes(searchContext.matchedTeam)) {
+    if (getPickNames(pick).some(name => name.includes(searchContext.matchedTeam))) {
       score += 7;
     }
   }
