@@ -2,7 +2,7 @@ import React from 'react';
 import { useBrolayContext } from '../contexts/BrolayContext';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
-import { formatDateForDisplay, formatBetDescription, extractPickInfo, getPicksArray, getPickBigGuy, getPickResult, getPickActualStats, getPickPropType, getPickPlayerPosition, getPickPlayerTeam } from '../utils/formatters';
+import { formatDateForDisplay, formatBetDescription, extractPickInfo, getPicksArray, getPickBigGuy, getPickResult, getPickActualStats, getPickPropType, getPickPlayerPosition, getPickPlayerTeam, getPickNames } from '../utils/formatters';
 import { tokenizeQuery, findBestTeamMatch, filterByRelevance } from '../searchUtils';
 import { SPORTS, PLAYERS, PICK_TYPES, PRELOADED_TEAMS, COMMON_PROP_TYPES } from '../constants/sports';
 import { formatComboDescription } from '../insightsHelper';
@@ -525,19 +525,8 @@ const Search = () => {
           const result = getPickResult(pick);
           if (result === 'pending') return;
 
-          // Check ALL possible team-related fields
-          const pickTeam = pick.team || '';
-          const pickOpp = pick.opponent || '';
-          const pickAwayTeam = pick.awayTeam || pick.game?.awayTeam || '';
-          const pickHomeTeam = pick.homeTeam || pick.game?.homeTeam || '';
-          const pickFavorite = pick.favorite || '';
-
-          // Match if the searched team appears in ANY team field
-          if (pickTeam.includes(searchContext.matchedTeam) ||
-              pickOpp.includes(searchContext.matchedTeam) ||
-              pickAwayTeam.includes(searchContext.matchedTeam) ||
-              pickHomeTeam.includes(searchContext.matchedTeam) ||
-              pickFavorite.includes(searchContext.matchedTeam)) {
+          // Match if the searched team/player is one the pick is on
+          if (getPickNames(pick).some(name => name.includes(searchContext.matchedTeam))) {
             matchingPicks.push({
               ...pick,
               player: getPickBigGuy(pick),
