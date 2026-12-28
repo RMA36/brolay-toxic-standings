@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useBrolayContext } from '../contexts/BrolayContext';
 import { PLAYERS, SPORTS, PICK_TYPES, PRELOADED_TEAMS } from '../constants/sports';
-import { formatBetDescription, formatCalendarDate, formatDateForDisplay, getPickBigGuy, getPickResult, getPicksArray, getSubmittedBy, getPickActualStats } from '../utils/formatters';
+import { formatBetDescription, formatCalendarDate, formatDateForDisplay, getPickBigGuy, getPickResult, getPicksArray, getSubmittedBy, getPickActualStats, pickMatchesName } from '../utils/formatters';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import AllBrolaysFilter from '../components/filters/AllBrolaysFilter';
@@ -118,11 +118,7 @@ const AllBrolays = () => {
       if (sportFilter.length > 0 && !picks.some(p => sportFilter.includes(p.sport))) return false;
 
       // Team/Player filter
-      if (filters.teamPlayer && !picks.some(p =>
-        p.team?.toLowerCase().includes(filters.teamPlayer.toLowerCase()) ||
-        p.awayTeam?.toLowerCase().includes(filters.teamPlayer.toLowerCase()) ||
-        p.homeTeam?.toLowerCase().includes(filters.teamPlayer.toLowerCase())
-      )) return false;
+      if (filters.teamPlayer && !picks.some(p => pickMatchesName(p, filters.teamPlayer))) return false;
 
       return true;
     });
