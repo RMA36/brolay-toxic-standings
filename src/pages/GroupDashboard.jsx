@@ -6,7 +6,7 @@ import Card from '../components/common/Card';
 import StatCard from '../components/dashboard/StatCard';
 import FilterBar from '../components/filters/FilterBar';
 import { Users, TrendingUp, Award, AlertCircle, RefreshCw } from 'lucide-react';
-import { formatDateForDisplay, getPicksArray, getPickBigGuy, getPickResult, getSubmittedBy } from '../utils/formatters';
+import { formatDateForDisplay, getPicksArray, getPickBigGuy, getPickResult, getSubmittedBy, pickMatchesName } from '../utils/formatters';
 import { getCurrentSportsInSeason, getCurrentDayOfWeek, findMoneyMaker, findDangerZone, getSeasonalTip, formatComboDescription } from '../insightsHelper';
 
 /**
@@ -60,14 +60,7 @@ const GroupDashboard = () => {
       if (filters.sport && !picks.some(p => p.sport === filters.sport)) return false;
 
       // Team/Player filter (supports both direct fields and nested game object)
-      if (filters.teamPlayer && !picks.some(p => {
-        const team = p.team || '';
-        const awayTeam = p.awayTeam || p.game?.awayTeam || '';
-        const homeTeam = p.homeTeam || p.game?.homeTeam || '';
-        return team.toLowerCase().includes(filters.teamPlayer.toLowerCase()) ||
-               awayTeam.toLowerCase().includes(filters.teamPlayer.toLowerCase()) ||
-               homeTeam.toLowerCase().includes(filters.teamPlayer.toLowerCase());
-      })) return false;
+      if (filters.teamPlayer && !picks.some(p => pickMatchesName(p, filters.teamPlayer))) return false;
 
       // Auto-updated filter
       if (filters.autoUpdated === 'yes' && !picks.some(p => p.autoUpdated === true)) return false;
