@@ -278,20 +278,9 @@ const Rankings = () => {
     parlaysToUse.forEach(parlay => {
       const picks = getPicksArray(parlay);
       picks.forEach(p => {
-        // Support both direct fields and nested game object
-        const team = p.team;
-        const awayTeam = p.awayTeam || p.game?.awayTeam;
-        const homeTeam = p.homeTeam || p.game?.homeTeam;
-
-        if (team) {
-          teamCounts[team] = (teamCounts[team] || 0) + 1;
-        }
-        if (awayTeam) {
-          teamCounts[awayTeam] = (teamCounts[awayTeam] || 0) + 1;
-        }
-        if (homeTeam) {
-          teamCounts[homeTeam] = (teamCounts[homeTeam] || 0) + 1;
-        }
+        getPickNames(p).forEach(name => {
+          teamCounts[name] = (teamCounts[name] || 0) + 1;
+        });
       });
     });
 
@@ -311,15 +300,7 @@ const Rankings = () => {
         const result = getPickResult(p);
         if (!bigGuy || result === 'pending') return;
 
-        // Support both direct fields and nested game object
-        const teams = [];
-        if (p.team) teams.push(p.team);
-        const awayTeam = p.awayTeam || p.game?.awayTeam;
-        const homeTeam = p.homeTeam || p.game?.homeTeam;
-        if (awayTeam) teams.push(awayTeam);
-        if (homeTeam) teams.push(homeTeam);
-
-        teams.forEach(team => {
+        getPickNames(p).forEach(team => {
           const key = `${bigGuy}-${team}`;
           if (!playerTeamCombos[key]) {
             playerTeamCombos[key] = {
