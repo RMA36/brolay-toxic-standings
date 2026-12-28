@@ -2,7 +2,7 @@ import React from 'react';
 import { useBrolayContext } from '../contexts/BrolayContext';
 import { PLAYERS, SPORTS, PICK_TYPES, COMMON_PROP_TYPES } from '../constants/sports';
 import Button from '../components/common/Button';
-import { formatDateForDisplay, formatBetDescription, normalizePropType, getPicksArray, getPickBigGuy, getPickResult, getPickActualStats, getSubmittedBy, getPickPropType, getPickPlayerPosition, getPickPlayerTeam } from '../utils/formatters';
+import { formatDateForDisplay, formatBetDescription, normalizePropType, getPicksArray, getPickBigGuy, getPickResult, getPickActualStats, getSubmittedBy, getPickPropType, getPickPlayerPosition, getPickNames, pickMatchesName } from '../utils/formatters';
 
 /**
  * AllPicks Page Component
@@ -84,13 +84,9 @@ const AllPicks = () => {
 
     if (filters.teamPlayer) {
       const normalizedFilter = filters.teamPlayer.toLowerCase();
-      // Also check playerTeam and playerPosition fields for new schema support
-      const pickPlayerTeam = getPickPlayerTeam(pick);
+      // Match on team, player, opponent or player's team, plus position
       const pickPlayerPosition = getPickPlayerPosition(pick);
-      const hasTeamPlayer = (pick.team && pick.team.toLowerCase().includes(normalizedFilter)) ||
-                            (pick.awayTeam && pick.awayTeam.toLowerCase().includes(normalizedFilter)) ||
-                            (pick.homeTeam && pick.homeTeam.toLowerCase().includes(normalizedFilter)) ||
-                            (pickPlayerTeam && pickPlayerTeam.toLowerCase().includes(normalizedFilter)) ||
+      const hasTeamPlayer = pickMatchesName(pick, filters.teamPlayer) ||
                             (pickPlayerPosition && pickPlayerPosition.toLowerCase().includes(normalizedFilter));
       if (!hasTeamPlayer) return false;
     }
@@ -381,7 +377,7 @@ const AllPicks = () => {
                 const homeTeam = pick.homeTeam || pick.game?.homeTeam || '';
                 teamDisplay = `${awayTeam} @ ${homeTeam}`;
               } else {
-                teamDisplay = pick.team;
+                teamDisplay = getPickNames(pick)[0] || '';
               }
 
               const betDetails = formatBetDescription(pick);
