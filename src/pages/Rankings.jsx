@@ -5,7 +5,7 @@ import { PLAYERS } from '../constants/sports';
 import Card from '../components/common/Card';
 import RankingsFilter from '../components/filters/RankingsFilter';
 import AdvancedStats from '../components/stats/AdvancedStats';
-import { formatDateForDisplay, getPicksArray, getPickBigGuy, getPickResult } from '../utils/formatters';
+import { formatDateForDisplay, getPicksArray, getPickBigGuy, getPickResult, getPickNames } from '../utils/formatters';
 
 /**
  * Rankings - Rankings & Records page showing sole survivors, streaks, and player/team/sport combinations
