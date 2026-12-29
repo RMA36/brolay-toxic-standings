@@ -5,6 +5,7 @@ import { colors } from '../../constants/theme';
 import { inputClasses } from '../../constants/theme';
 import { INDIVIDUAL_SPORTS, FIRST_HALF_BET_TYPES, QUARTER_PERIOD_BET_TYPES, TEAM_PROP_TYPES, GAME_PROP_TYPES } from '../../constants/sports';
 import { useESPNPlayers } from '../../hooks/useESPNPlayers';
+import { isYesNoProp } from '../../utils/formatters';
 
 /**
  * PickEntry Component
@@ -419,29 +420,46 @@ const PickEntry = ({
                 </div>
               )}
             </div>
-            <div>
-              <label className="block text-xs font-medium mb-1 text-white">Over/Under</label>
-              <select
-                value={participant.overUnder || 'Over'}
-                onChange={(e) => updateField('overUnder', e.target.value)}
-                className={inputClassName}
-                style={inputStyle}
-              >
-                <option value="Over">Over</option>
-                <option value="Under">Under</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1 text-white">Line</label>
-              <input
-                type="text"
-                value={participant.line || ''}
-                onChange={(e) => updateField('line', e.target.value)}
-                className={inputClassName}
-                style={inputStyle}
-                placeholder="e.g., 250.5"
-              />
-            </div>
+            {isYesNoProp(participant) ? (
+              <div>
+                <label className="block text-xs font-medium mb-1 text-white">Yes/No</label>
+                <select
+                  value={participant.yesNoRuns || 'Yes'}
+                  onChange={(e) => updateField('yesNoRuns', e.target.value)}
+                  className={inputClassName}
+                  style={inputStyle}
+                >
+                  <option value="Yes">Yes</option>
+                  <option value="No">No</option>
+                </select>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-xs font-medium mb-1 text-white">Over/Under</label>
+                  <select
+                    value={participant.overUnder || 'Over'}
+                    onChange={(e) => updateField('overUnder', e.target.value)}
+                    className={inputClassName}
+                    style={inputStyle}
+                  >
+                    <option value="Over">Over</option>
+                    <option value="Under">Under</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1 text-white">Line</label>
+                  <input
+                    type="text"
+                    value={participant.line || ''}
+                    onChange={(e) => updateField('line', e.target.value)}
+                    className={inputClassName}
+                    style={inputStyle}
+                    placeholder="e.g., 250.5"
+                  />
+                </div>
+              </>
+            )}
           </>
         );
 
