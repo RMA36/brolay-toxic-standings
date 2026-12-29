@@ -238,10 +238,22 @@ This document tracks the progress of refactoring the Brolay Toxic Standings appl
 - **Testing**: Vitest + React Testing Library infrastructure with 90+ test cases
 - **Pattern Established**: Clear, reusable patterns for all future development
 
-### Next Priority: Expand Testing Coverage
-Tracks 1-3 complete, Track 4 Phase 4.1 complete! Next steps:
-1. **Track 4 Phase 4.2**: Expand test coverage (hooks, pages, integration tests)
-2. **Track 4 Phase 4.3**: Code quality tools (ESLint, Prettier, Husky, CI/CD)
+### ✅ Track 6 Status: **COMPLETE** (Data Audit & Cleanup, December 28, 2026)
+- ✅ Phase 6.1: Backups through the Firestore export script
+- ✅ Phase 6.2: Stats read player, team and prop names from the new schema fields
+- ✅ Phase 6.3: Entry and edit forms stop saving incomplete or misplaced data
+- ✅ Phase 6.4: One-off corrections made by hand (duplicates, dates, payouts, results)
+- ✅ Phase 6.5: Bulk update (1,793 picks) and final cleanup (166 picks) applied to Firestore
+- ✅ Phase 6.6: Final audit of 1,048 brolays and 4,435 picks
+- ✅ Also added: Yes/No for Both Teams to Score, Tennis (Women's), lines on H2H props
+
+### Track 7 Status: **NEXT** (New Stats & Brolay Wrapped)
+- [ ] Phase 7.1: Choose and build the new stats
+- [ ] Phase 7.2: Brolay Wrapped 2026 (brolays through 12/31/2026)
+
+### Next Priority: Track 7
+1. **Track 7**: New stats, then Brolay Wrapped 2026
+2. **Track 4 Phase 4.2**: Expand test coverage and code quality tools
 3. **Track 5**: Feature enhancements and polish
 
 ---
