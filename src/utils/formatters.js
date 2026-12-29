@@ -246,6 +246,50 @@ export const getPicksArray = (parlay) => {
  */
 export const getSubmittedBy = (parlay) => parlay.submittedBy || '';
 
+/**
+ * Get the weekday name for a yyyy-mm-dd date ('' if blank).
+ */
+export const getWeekday = (dateStr) => {
+  if (!dateStr) return '';
+  // Midnight local time keeps the date from shifting a day
+  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+};
+
+/**
+ * Get the next sortOrder for a new brolay on a date (1 if it's the first that day).
+ */
+export const getNextSortOrder = (parlays, date) => {
+  const sameDay = (parlays || []).filter(p => p.date === date);
+  const highest = Math.max(0, ...sameDay.map(p => Number(p.sortOrder) || 0));
+  return Math.max(highest, sameDay.length) + 1;
+};
+
+/**
+ * Build a comparable text version of a brolay's picks, ignoring pick order.
+ */
+const getPicksSignature = (parlay) => getPicksArray(parlay)
+  .map(p => [
+    getPickBigGuy(p),
+    p.sport,
+    p.betType,
+    getPickNames(p).sort().join('/'),
+    p.line?.direction || '',
+    Number(p.line?.value) || 0,
+    p.line?.statType || '',
+    p.threeWayPick || ''
+  ].join('|').toLowerCase())
+  .sort()
+  .join(';');
+
+/**
+ * Find a saved brolay with the same date and the same picks.
+ * @returns {Object|undefined} The matching brolay, if any
+ */
+export const findDuplicateBrolay = (parlays, newBrolay) => {
+  const signature = getPicksSignature(newBrolay);
+  return (parlays || []).find(p => p.date === newBrolay.date && getPicksSignature(p) === signature);
+};
+
 // Bet types where the pick is on the game itself, so both teams count
 const MATCHUP_BET_TYPES = ['Total', 'First Half Total', 'Quarter Total', 'First Inning Runs', 'Game Prop'];
 
@@ -494,9 +538,11 @@ export function transformPickToNewSchema(flatPick, pickIndex) {
     });
   } else {
     // Standard, Team Total, First Half, Quarter, etc.
+    // Matchup bets keep both teams in game{}, so don't save leftover team text
+    const hasMatchup = MATCHUP_BET_TYPES.includes(flatPick.betType) && flatPick.awayTeam && flatPick.homeTeam;
     entities.push({
       entityType: 'team',
-      name: flatPick.team || '',
+      name: hasMatchup ? '' : (flatPick.team || ''),
       role: 'primary'
     });
   }
@@ -624,6 +670,8 @@ export const flattenPickForForm = (pick) => {
     overUnder: info.overUnder || defaultOverUnder,
     awayTeam: info.awayTeam || '',
     homeTeam: info.homeTeam || '',
+    gameDate: pick.game?.date || '',
+    espnGameId: pick.game?.espnGameId || null,
     propType: info.propType || '',
     playerTeam: info.playerTeam || '',
     playerPosition: info.playerPosition || '',
