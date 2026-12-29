@@ -138,6 +138,27 @@ export const getFirstInningPick = (pick) => {
   return pick.yesNoRuns || '';
 };
 
+// Game props picked as Yes/No instead of over/under. Add more here (lowercase) as needed.
+const YES_NO_PROPS = ['both teams to score'];
+
+/**
+ * Check if a pick is a Yes/No game prop, from a saved pick or the entry form.
+ */
+export const isYesNoProp = (pick) => pick?.betType === 'Game Prop' &&
+  YES_NO_PROPS.includes((pick.propType || pick.line?.statType || '').trim().toLowerCase());
+
+/**
+ * Get the side ('Yes', 'No' or '') of a saved Yes/No game prop.
+ * Older picks were saved as over (Yes) or under (No).
+ */
+export const getYesNoPropPick = (pick) => {
+  if (!isYesNoProp(pick)) return '';
+  const dir = (pick.line?.direction || '').toLowerCase();
+  if (dir === 'yes' || dir === 'over') return 'Yes';
+  if (dir === 'no' || dir === 'under') return 'No';
+  return '';
+};
+
 /**
  * Format bet description for display (supports both old and new schema)
  */
@@ -195,6 +216,10 @@ export const formatBetDescription = (participant) => {
     // Team-based prop (team is already displayed separately)
     return `${propType} ${overUnder} ${line}`;
   } else if (betType === 'Game Prop') {
+    if (isYesNoProp(participant)) {
+      const matchup = [awayTeam, homeTeam].filter(Boolean).join(' @ ');
+      return `${matchup} ${propType}: ${getYesNoPropPick(participant) || 'Not recorded'}`;
+    }
     // Game total/combined prop
     return `${awayTeam} @ ${homeTeam} ${propType} ${overUnder} ${line}`;
   } else if (betType === 'Prop Bet') {
@@ -570,15 +595,16 @@ export function transformPickToNewSchema(flatPick, pickIndex) {
 
   // YRFI/NRFI is a yes/no pick, stored as direction 'yes' or 'no' with a 0.5 line.
   // Blank means the dropdown was left on its default, which displays YRFI (Yes).
-  const isFirstInning = flatPick.betType === 'First Inning Runs';
-  if (isFirstInning) {
+  // Yes/No game props (Both Teams to Score) are stored the same way.
+  const isYesNoPick = flatPick.betType === 'First Inning Runs' || isYesNoProp(flatPick);
+  if (isYesNoPick) {
     direction = (flatPick.yesNoRuns || 'Yes').toLowerCase();
   }
 
   // Build line object
   const line = {
     type: lineType,
-    value: isFirstInning ? 0.5 : (Math.abs(rawLine) || 0),
+    value: isYesNoPick ? 0.5 : (Math.abs(rawLine) || 0),
     direction: direction,
     odds: flatPick.odds || '',
     source: flatPick.oddsSource || '',
@@ -691,7 +717,7 @@ export const flattenPickForForm = (pick) => {
     h2hLine: h2hLine,
     h2hLineType: pick.h2hLineType || '',
     // YRFI/NRFI
-    yesNoRuns: getFirstInningPick(pick),
+    yesNoRuns: getFirstInningPick(pick) || getYesNoPropPick(pick),
     // Quarter/Period
     quarter: pick.quarter || '',
     // Outcome fields flattened for PickEntry compatibility
