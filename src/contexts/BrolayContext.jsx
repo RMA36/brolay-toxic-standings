@@ -5,7 +5,7 @@ import { useESPN } from '../hooks/useESPN';
 import { useESPNTeams } from '../hooks/useESPNTeams';
 import { useStats } from '../hooks/useStats';
 import { useOdds } from '../hooks/useOdds';
-import { getCurrentETDate, transformPickToNewSchema } from '../utils/formatters';
+import { getCurrentETDate, transformPickToNewSchema, getWeekday } from '../utils/formatters';
 import { findMoneyMaker, findDangerZone, getCurrentDayOfWeek, getCurrentSportsInSeason, getSeasonalTip } from '../insightsHelper';
 import { PLAYERS, PRELOADED_TEAMS, COMMON_PROP_TYPES } from '../constants/sports';
 import { extractTeamsFromParlays, saveLearnedData } from '../utils/actionHandlers';
@@ -306,6 +306,7 @@ export const BrolayProvider = ({ db, authenticated, oddsApiKey, children }) => {
 
         // Add top-level parlay fields to the update
         updateObject.date = editedParlay.date;
+        updateObject.dayOfWeek = getWeekday(editedParlay.date);
         updateObject.betAmount = editedParlay.betAmount;
         updateObject.totalPayout = editedParlay.totalPayout;
         updateObject.submittedBy = editedParlay.submittedBy || '';
