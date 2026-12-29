@@ -186,7 +186,8 @@ export const COMMON_PROP_TYPES = [
   'RBIs',
   'Goals',
   'Saves',
-  'Shots on Goal'
+  'Shots on Goal',
+  'Both Teams to Score'
 ];
 
 // Preloaded popular players by sport (app will learn more via localStorage)
