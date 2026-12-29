@@ -2,7 +2,7 @@
 
 export const SPORTS = [
   'NFL', 'NBA', 'MLB', 'NHL', 'College Football', 'College Basketball', 'College Basketball (W)', 'WNBA',
-  'Soccer', 'Tennis', 'Golf', 'Rugby', 'UFC', "Women's Hockey"
+  'Soccer', 'Tennis', "Tennis (Women's)", 'Golf', 'Rugby', 'UFC', "Women's Hockey"
 ];
 
 export const PLAYERS = ['Management', 'CD', '914', 'Junior', 'Jacoby'];
