@@ -228,10 +228,15 @@ export const formatBetDescription = (participant) => {
     // If team field is already displayed separately, don't duplicate it
     return `${propType} ${overUnder} ${line}`;
   } else if (betType === 'H2H Prop') {
-    if (player1PropType === player2PropType) {
-      return `${player1} vs ${player2} ${player1PropType}`;
-    }
-    return `${player1} ${player1PropType} vs ${player2} ${player2PropType}`;
+    // Player 1 is displayed separately, so only name the side when it is player 2
+    const h2hType = participant.h2hLineType;
+    const h2hSpread = h2hType && line ? `${h2hType === 'Dog' ? '+' : '-'}${line}` : '';
+    const pickedPlayer2 = participant.selectedPlayer && participant.selectedPlayer === player2;
+    const matchup = player1PropType === player2PropType
+      ? `vs ${player2} ${player1PropType}`
+      : `${player1PropType} vs ${player2} ${player2PropType}`;
+    if (pickedPlayer2) return `${matchup} (${[player2, h2hSpread].filter(Boolean).join(' ')})`;
+    return [h2hSpread, matchup].filter(Boolean).join(' ');
   } else if (betType === 'Either Prop') {
     return `${player1} or ${player2} ${propType} ${overUnder} ${line}`;
   } else if (betType === 'Combined Prop') {
