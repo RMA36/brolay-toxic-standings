@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertCircle, PlusCircle } from 'lucide-react';
 import { useBrolayContext } from '../contexts/BrolayContext';
 import { PLAYERS, SPORTS, PICK_TYPES, PRELOADED_TEAMS, COMMON_PROP_TYPES, PRELOADED_PLAYERS } from '../constants/sports';
-import { formatDateForDisplay, getCurrentETDate, getPickResult, getPickBigGuy, getPicksArray, transformBrolayToNewSchema } from '../utils/formatters';
+import { formatDateForDisplay, getCurrentETDate, getPickResult, getPickBigGuy, getPicksArray, transformBrolayToNewSchema, getNextSortOrder, findDuplicateBrolay } from '../utils/formatters';
 import { saveLearnedData, createDefaultParticipant } from '../utils/actionHandlers';
 import Button from '../components/common/Button';
 import PickEntry from '../components/forms/PickEntry';
@@ -33,6 +33,7 @@ const Entry = () => {
     saving,
     setSaving,
     addBrolay,
+    updateBrolay,
     isMobile,
     learnedTeams,
     learnedPropTypes,
@@ -360,9 +361,6 @@ const Entry = () => {
       return;
     }
 
-    // Submit the brolay
-    setSaving(true);
-
     // Build flat parlay data first (for learning/display), then transform to new schema for Firebase
     const flatParlayData = {
       ...newParlay,
@@ -373,6 +371,19 @@ const Entry = () => {
 
     // Transform to new structured schema before writing to Firebase
     const parlayData = transformBrolayToNewSchema(flatParlayData);
+
+    // Warn before saving the same picks twice on one date
+    if (findDuplicateBrolay(parlays, parlayData)) {
+      const saveAnyway = window.confirm('A brolay with these exact picks is already saved for this date. Save it again?');
+      if (!saveAnyway) return;
+    }
+
+    // Submit the brolay
+    setSaving(true);
+
+    // Number same-day brolays in the order they're entered
+    const sameDayBrolays = parlays.filter(p => p.date === parlayData.date);
+    parlayData.sortOrder = getNextSortOrder(parlays, parlayData.date);
 
     // Learn from new entries
     const newTeams = [...learnedTeams];
@@ -415,6 +426,11 @@ const Entry = () => {
 
       if (!result.success) {
         throw result.error;
+      }
+
+      // If the day's only other brolay was never numbered, make it #1
+      if (sameDayBrolays.length === 1 && sameDayBrolays[0].sortOrder === undefined) {
+        await updateBrolay(sameDayBrolays[0].id, { sortOrder: 1 });
       }
 
       alert('Brolay saved successfully!');
